@@ -121,7 +121,7 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
     <nav class="tabs" id="tabs" aria-label="Meses"></nav>
   </div>
   <div class="status"><span class="dot" id="tgDot"></span><span id="tgText">Telegram</span> <span class="dot" id="waDot"></span><span id="waText">WhatsApp</span>
-    <button class="btn" id="btnCfg">Canais de aviso</button></div>
+    <button class="btn" id="btnCfg">Configurações</button></div>
 </div>
 
 <main class="book" id="viewAgenda">
@@ -220,7 +220,7 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
 
 <dialog id="dlg">
   <form method="dialog">
-    <h2>Canais de aviso</h2>
+    <h2>Configurações</h2>
     <fieldset class="ch"><legend>Telegram</legend>
       <label class="chk"><input type="checkbox" id="cTgOn"> Enviar avisos pelo Telegram</label>
       <label for="cToken">Token do bot</label>
@@ -238,15 +238,26 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
       <label for="wMode">Modo de envio</label>
       <select id="wMode">
         <option value="manual">Manual: o site abre o WhatsApp com a mensagem pronta</option>
-        <option value="auto">Automático, via CallMeBot (serviço de terceiros)</option>
+        <option value="auto">Automático, via Evolution API (seu servidor)</option>
       </select>
       <div id="wAutoBox" hidden>
-        <label for="wKey">Chave (apikey) do CallMeBot</label>
+        <label for="wUrl">Endereço do servidor Evolution API</label>
+        <input type="text" id="wUrl" placeholder="https://evolution.seudominio.com" autocomplete="off">
+        <label for="wInst">Nome da instância</label>
+        <input type="text" id="wInst" placeholder="minha-instancia" autocomplete="off">
+        <label for="wKey">Chave da API (apikey)</label>
         <input type="text" id="wKey" autocomplete="off">
-        <p class="hint">Ative o serviço seguindo as instruções em callmebot.com/blog/free-api-whatsapp-messages e cole a chave recebida. Ele só envia para o seu próprio número.</p>
+        <p class="hint">Use o endereço com https se esta página estiver publicada (por exemplo no Cloudflare). O servidor precisa permitir o acesso desta página (CORS) e a instância precisa estar conectada ao WhatsApp. A mensagem é enviada para o número informado acima.</p>
       </div>
       <p class="row" style="margin:10px 0 0"><button type="button" class="btn" id="wTest">Testar WhatsApp</button></p>
       <p class="hint">No modo manual o WhatsApp não envia sozinho: na hora do lembrete aparece um aviso na tela com o botão que abre a conversa, e você só toca em enviar.</p>
+    </fieldset>
+    <fieldset class="ch"><legend>Dados e backup</legend>
+      <p class="hint" style="margin-top:8px">Seus dados ficam salvos neste navegador mesmo depois de fechar a página. Limpar os dados do navegador, trocar de navegador ou mover o arquivo pode apagar ou esconder tudo, então baixe um backup de tempos em tempos.</p>
+      <p class="row" style="margin:10px 0 0"><button type="button" class="btn" id="bExp">Baixar backup</button><button type="button" class="btn" id="bImp">Importar backup</button></p>
+      <input type="file" id="bFile" accept="application/json,.json" hidden>
+      <p class="hint" id="bInfo"></p>
+      <p class="hint">O backup guarda compromissos, datas marcadas e estudos. O token do bot e a chave do WhatsApp não entram no arquivo.</p>
     </fieldset>
     <p class="hint">Token e chave ficam salvos só neste navegador. Os avisos saem enquanto esta página estiver aberta.</p>
     <p class="row" style="margin:14px 0 0"><button type="button" class="btn primary" id="cSave">Salvar</button><button class="btn" value="cancel">Fechar</button></p>
@@ -276,7 +287,7 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
   /* Canais de aviso */
   function tgOn(){return !!(cfg.token&&cfg.chat&&cfg.tgOn!==false)}
   function waDigits(){return (cfg.phone||'').replace(/\D/g,'')}
-  function waAuto(){return !!(waDigits()&&cfg.waKey&&cfg.waMode==='auto')}
+  function waAuto(){return !!(waDigits()&&cfg.waKey&&cfg.waUrl&&cfg.waInst&&cfg.waMode==='auto')}
   function waLink(t){return 'https://wa.me/'+waDigits()+'?text='+encodeURIComponent(t)}
   function status(){
     $('tgDot').classList.toggle('on',tgOn());$('tgText').textContent=tgOn()?'Telegram ligado':'Telegram desligado';
@@ -289,7 +300,10 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
   function sendTg(t){if(!tgOn())return Promise.reject(new Error('Telegram não configurado.'));return api('sendMessage',{chat_id:cfg.chat,text:t})}
   function sendWa(t){
     if(!waAuto())return Promise.reject(new Error('WhatsApp automático não configurado.'));
-    return fetch('https://api.callmebot.com/whatsapp.php?phone=%2B'+waDigits()+'&text='+encodeURIComponent(t)+'&apikey='+encodeURIComponent(cfg.waKey),{mode:'no-cors'});
+    var base=cfg.waUrl.replace(/\/+$/,'');
+    return fetch(base+'/message/sendText/'+encodeURIComponent(cfg.waInst),{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.waKey},body:JSON.stringify({number:waDigits(),text:t})})
+      .catch(function(){throw new Error('não foi possível falar com o servidor do WhatsApp (confira o endereço, o https e o CORS).')})
+      .then(function(r){if(r.ok)return r;return r.text().then(function(x){throw new Error('Evolution API respondeu '+r.status+(x?': '+x.slice(0,120):''))})});
   }
   function msgR(r){return '🔔 Lembrete: '+r.title+'\n📅 '+longDate(r.date)+' às '+r.time+(r.notes?'\n📝 '+r.notes:'')}
   function showBanner(t){
@@ -375,7 +389,7 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
       var row=el('div','entry');row.appendChild(el('div','t',r.time));
       var h=el('div','h',r.title);h.appendChild(el('span','tag'+(r.sent?' ok':r.error?' err':''),r.sent?'enviado':r.error?'falhou':'agendado'));
       var x=el('div','x'),wa=el('button','btn link','WhatsApp');wa.type='button';wa.style.color='var(--ok)';
-      wa.addEventListener('click',function(){if(!waDigits()){toast('Informe seu número em Canais de aviso.');$('btnCfg').click();return}window.open(waLink(msgR(r)),'_blank','noopener')});
+      wa.addEventListener('click',function(){if(!waDigits()){toast('Informe seu número em Configurações.');$('btnCfg').click();return}window.open(waLink(msgR(r)),'_blank','noopener')});
       x.appendChild(wa);var del=el('button','btn link','Excluir');del.type='button';
       del.addEventListener('click',function(){reminders=reminders.filter(function(z){return z.id!==r.id});persist();render()});x.appendChild(del);
       row.appendChild(h);row.appendChild(x);box.appendChild(row);
@@ -411,9 +425,9 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
   var dlg=$('dlg');
   function wmode(){$('wAutoBox').hidden=$('wMode').value!=='auto'}
   function fillCfg(){$('cToken').value=cfg.token||'';$('cChat').value=cfg.chat||'';$('cTgOn').checked=cfg.tgOn!==false;
-    $('wPhone').value=cfg.phone||'';$('wKey').value=cfg.waKey||'';$('wMode').value=cfg.waMode||'manual';wmode();$('lnk').textContent=''}
-  function readCfg(){cfg={token:$('cToken').value.trim(),chat:$('cChat').value.trim(),tgOn:$('cTgOn').checked,phone:$('wPhone').value.trim(),waMode:$('wMode').value,waKey:$('wKey').value.trim()}}
-  $('btnCfg').onclick=function(){fillCfg();dlg.showModal()};
+    $('wPhone').value=cfg.phone||'';$('wKey').value=cfg.waKey||'';$('wUrl').value=cfg.waUrl||'';$('wInst').value=cfg.waInst||'';$('wMode').value=cfg.waMode||'manual';wmode();$('lnk').textContent=''}
+  function readCfg(){cfg={token:$('cToken').value.trim(),chat:$('cChat').value.trim(),tgOn:$('cTgOn').checked,phone:$('wPhone').value.trim(),waMode:$('wMode').value,waKey:$('wKey').value.trim(),waUrl:$('wUrl').value.trim(),waInst:$('wInst').value.trim()}}
+  $('btnCfg').onclick=function(){fillCfg();bkInfo();dlg.showModal()};
   $('wMode').onchange=wmode;
   $('cLink').onclick=function(){
     readCfg();if(!cfg.token){toast('Cole o token do bot primeiro.');return}
@@ -575,7 +589,37 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
   $('swA').onclick=function(){setView('agenda')};$('swS').onclick=function(){setView('study')};
   $('pDate').value=iso(new Date());
 
-  status();fillMark();render();check();renderStudy();
+  /* Backup */
+  var KB='agenda.lastBackup';
+  function bkInfo(){var d=load(KB,'');$('bInfo').textContent=d?'Último backup: '+new Date(d).toLocaleString('pt-BR'):'Nenhum backup baixado ainda.'}
+  $('bExp').onclick=function(){
+    var data={app:'agenda',v:1,exportedAt:new Date().toISOString(),reminders:reminders,marks:marks,subjects:subjects,sessions:sessions};
+    var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download='agenda-backup-'+iso(new Date())+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+    save(KB,new Date().toISOString());bkInfo();toast('Backup baixado.');
+  };
+  $('bImp').onclick=function(){$('bFile').click()};
+  $('bFile').onchange=function(){
+    var inp=this,f=inp.files[0];if(!f)return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      inp.value='';
+      try{
+        var d=JSON.parse(rd.result);
+        if(!d||d.app!=='agenda'||!Array.isArray(d.reminders)||!Array.isArray(d.subjects)||!Array.isArray(d.sessions)||!d.marks||typeof d.marks!=='object')throw new Error('arquivo de backup inválido.');
+        if(!confirm('Importar este backup vai substituir os dados atuais. Continuar?'))return;
+        d.subjects.forEach(function(x){x.topics=Array.isArray(x.topics)?x.topics:[]});
+        reminders=d.reminders;marks=d.marks;subjects=d.subjects;sessions=d.sessions;
+        persist();persistS();fillMark();render();renderStudy();toast('Backup importado.');
+      }catch(e){toast('Não foi possível importar: '+e.message)}
+    };
+    rd.readAsText(f);
+  };
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+  status();fillMark();render();check();renderStudy();bkInfo();
 })();
 </script>
 </body>
