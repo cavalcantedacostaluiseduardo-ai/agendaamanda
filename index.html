@@ -6,7 +6,7 @@
 <title>Agenda com lembretes no Telegram</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
-<style>:root{--font:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--desk:#eef2f7;--paper:var(--card);--card:var(--card);--hover:var(--hover);--ink:#1c2533;--mute:#66738a;--rule:#d9e1ec;--margin:#e7a0a0;--acc:#1f7ae0;--on-acc:var(--card);--ok:#18864b;--err:#c23a3a;--topfg:#44546a;--tabbg:#dfe6f0;--tabfg:#44546a;--tabhov:#d1dbe9;color-scheme:light}
+<style>:root{--font:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--desk:#eef2f7;--paper:#ffffff;--card:#ffffff;--hover:var(--hover);--ink:#1c2533;--mute:#66738a;--rule:#d9e1ec;--margin:#e7a0a0;--acc:#1f7ae0;--on-acc:#ffffff;--ok:#18864b;--err:#c23a3a;--topfg:#44546a;--tabbg:#dfe6f0;--tabfg:#44546a;--tabhov:#d1dbe9;color-scheme:light}
 :root[data-mode=dark]{--desk:#0a0f1a;--paper:#131c2e;--card:#1a2438;--hover:#223049;--ink:#e6ecf5;--mute:#94a3b8;--rule:#2a3a55;--topfg:#94a3b8;--tabbg:#1a2438;--tabfg:#94a3b8;--tabhov:#223049;--ok:#4cc784;--err:#ff7a7a;color-scheme:dark}
 :root[data-style=caderno]{--desk:#1f2d3a;--paper:#f8fafc;--rule:#cfdcee;--topfg:#b9c6d8;--tabbg:#3a4b5d;--tabfg:#d5deea;--tabhov:#4a5e73}
 :root[data-style=caderno][data-mode=dark]{--desk:#0a0f1a;--paper:#131c2e;--rule:#2a3a55;--topfg:#94a3b8;--tabbg:#1a2438;--tabfg:#94a3b8;--tabhov:#223049}
@@ -126,7 +126,24 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
 :root[data-style=moderno] .empty{font-size:1rem}
 :root[data-style=moderno] .timer{font-size:4.6rem;font-weight:800}
 :root[data-style=moderno] :is(.day,.btn,.subj,.markbox,input,select,textarea){border-radius:10px}
-@media (max-width:820px){:root[data-style=moderno] .page.right{border-left:0}}
+@media (max-width:820px){:root[data-style=moderno] .page.right{border-left:0;padding:22px 16px}input,select,textarea{font-size:16px}}
+dialog{box-shadow:0 24px 70px rgba(0,0,0,.35)}
+input[type=color]{border:1px solid var(--rule);background:var(--card);padding:3px;border-radius:10px;cursor:pointer}
+dialog h2{position:sticky;top:-20px;z-index:3;background:var(--card);margin:-20px -20px 8px;padding:16px 20px 10px;border-bottom:1px solid var(--rule)}
+.ch{background:color-mix(in srgb,var(--hover) 45%,transparent)}
+.dfoot{position:sticky;bottom:-20px;z-index:3;background:var(--card);margin:14px -20px -20px;padding:12px 20px;border-top:1px solid var(--rule);display:flex;gap:8px}
+.dfoot .btn{flex:1}
+@media (max-width:520px){
+  .top{padding:12px 12px 0}.brand{width:100%;font-size:1.15rem}
+  .status{width:100%;justify-content:flex-start;flex-wrap:wrap;gap:6px 10px}.status .btn{margin-left:auto}
+  .day{min-height:50px;padding:3px 4px}.day .lab{font-size:.62rem}
+  .add{grid-template-columns:1fr}
+  .mname{font-size:2.3rem}
+  dialog{width:calc(100% - 12px);max-height:94vh;padding:16px}
+  dialog h2{top:-16px;margin:-16px -16px 8px;padding:14px 16px 10px}
+  .dfoot{bottom:-16px;margin:14px -16px -16px;padding:12px 16px}
+  dialog .g2{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -293,7 +310,7 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
       <p class="hint">O backup guarda compromissos, datas marcadas e estudos. O token do bot e a chave do WhatsApp não entram no arquivo.</p>
     </fieldset>
     <p class="hint">Token e chave ficam salvos só neste navegador. Os avisos saem enquanto esta página estiver aberta.</p>
-    <p class="row" style="margin:14px 0 0"><button type="button" class="btn primary" id="cSave">Salvar</button><button class="btn" value="cancel">Fechar</button></p>
+    <div class="dfoot"><button type="button" class="btn primary" id="cSave">Salvar</button><button class="btn" value="cancel">Fechar</button></div>
   </form>
 </dialog>
 <div class="banner" id="banner" hidden role="alert"></div>
