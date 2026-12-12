@@ -247,6 +247,12 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
         <input type="text" id="wInst" placeholder="minha-instancia" autocomplete="off">
         <label for="wKey">Chave da API (apikey)</label>
         <input type="text" id="wKey" autocomplete="off">
+        <p class="row" style="margin:10px 0 0"><button type="button" class="btn primary" id="qrBtn">Conectar via QR code</button><button type="button" class="btn" id="qrSt">Ver status</button></p>
+        <p class="hint">O botão cria a instância se ela ainda não existir (para isso a chave precisa ser a chave global do servidor) e mostra o QR code aqui.</p>
+        <div id="qrBox" hidden style="text-align:center;margin-top:10px">
+          <img id="qrImg" alt="QR code do WhatsApp" width="230" height="230" hidden style="background:#fff;padding:8px;border:1px solid var(--rule);border-radius:8px">
+          <p class="hint" id="qrMsg"></p>
+        </div>
         <p class="hint">Use o endereço com https se esta página estiver publicada (por exemplo no Cloudflare). O servidor precisa permitir o acesso desta página (CORS) e a instância precisa estar conectada ao WhatsApp. A mensagem é enviada para o número informado acima.</p>
       </div>
       <p class="row" style="margin:10px 0 0"><button type="button" class="btn" id="wTest">Testar WhatsApp</button></p>
@@ -588,6 +594,52 @@ dialog label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
   }
   $('swA').onclick=function(){setView('agenda')};$('swS').onclick=function(){setView('study')};
   $('pDate').value=iso(new Date());
+
+  /* QR code do WhatsApp (Evolution API) */
+  var qrTimer=null;
+  function evo(method,path,body){
+    var base=cfg.waUrl.replace(/\/+$/,''),o={method:method,headers:{apikey:cfg.waKey}};
+    if(body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+    return fetch(base+path,o).catch(function(){throw new Error('não foi possível falar com o servidor (confira o endereço, o https e o CORS).')})
+      .then(function(r){return r.text().then(function(x){
+        var j=null;try{j=JSON.parse(x)}catch(e){}
+        if(!r.ok){var m=j&&((j.response&&j.response.message)||j.message);var er=new Error(m?String(m):'HTTP '+r.status);er.status=r.status;throw er}
+        return j||{};
+      })});
+  }
+  function evoReady(){readCfg();if(!cfg.waUrl||!cfg.waInst||!cfg.waKey){toast('Preencha o endereço, a instância e a chave.');return false}return true}
+  function qrStop(){clearInterval(qrTimer);qrTimer=null}
+  function qrDone(){qrStop();$('qrImg').hidden=true;$('qrMsg').textContent='✅ WhatsApp conectado. Agora clique em Salvar.';toast('WhatsApp conectado.')}
+  function qrShow(d){
+    var b=(d&&(d.base64||(d.qrcode&&d.qrcode.base64)))||'',code=(d&&(d.pairingCode||(d.qrcode&&d.qrcode.pairingCode)))||'',img=$('qrImg');
+    if(b){img.src=b.indexOf('data:')===0?b:'data:image/png;base64,'+b;img.hidden=false}
+    $('qrMsg').textContent=b?'No celular: WhatsApp → Aparelhos conectados → Conectar um aparelho, e leia o QR code.'+(code?' Código de pareamento: '+code:''):'O servidor ainda não devolveu um QR code. Aguarde alguns segundos.';
+    $('qrBox').hidden=false;
+  }
+  function qrFetch(){return evo('GET','/instance/connect/'+encodeURIComponent(cfg.waInst)).then(qrShow)}
+  function qrState(){return evo('GET','/instance/connectionState/'+encodeURIComponent(cfg.waInst)).then(function(d){return (d.instance&&d.instance.state)||d.state||''})}
+  $('qrBtn').onclick=function(){
+    if(!evoReady())return;qrStop();
+    $('qrBox').hidden=false;$('qrImg').hidden=true;$('qrMsg').textContent='Verificando a instância…';
+    qrState().catch(function(e){if(e.status===404)return 'inexistente';throw e}).then(function(st){
+      if(st==='open'){qrDone();return}
+      var first=st==='inexistente'
+        ?evo('POST','/instance/create',{instanceName:cfg.waInst,qrcode:true,integration:'WHATSAPP-BAILEYS'}).then(function(){return new Promise(function(r){setTimeout(r,1500)})}).then(qrFetch)
+        :qrFetch();
+      return first.then(function(){
+        var n=0;
+        qrTimer=setInterval(function(){
+          qrState().then(function(x){if(x==='open')qrDone();else if(++n%6===0)qrFetch().catch(function(){})}).catch(function(){});
+        },4000);
+      });
+    }).catch(function(e){$('qrMsg').textContent='Falha: '+e.message});
+  };
+  $('qrSt').onclick=function(){
+    if(!evoReady())return;
+    qrState().then(function(x){toast('Instância: '+(x==='open'?'conectada':x==='connecting'?'aguardando conexão':x==='close'?'desconectada':(x||'sem informação')))})
+      .catch(function(e){toast(e.status===404?'A instância ainda não existe. Use “Conectar via QR code”.':'Falha: '+e.message)});
+  };
+  dlg.addEventListener('close',qrStop);
 
   /* Backup */
   var KB='agenda.lastBackup';
